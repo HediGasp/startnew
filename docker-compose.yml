@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: gestao3d-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gestao3d
+      POSTGRES_USER: gestao3d
+      POSTGRES_PASSWORD: gestao3d_local
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gestao3d -d gestao3d"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:

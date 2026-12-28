@@ -1,0 +1,18 @@
+{
+  "name": "gestao-3d-prints",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm --workspace=@gestao3d/web run dev",
+    "build": "npm --workspace=@gestao3d/core run build && npm --workspace=@gestao3d/db run build && npm --workspace=@gestao3d/web run build",
+    "test": "npm --workspace=@gestao3d/core run test",
+    "typecheck": "npm --workspace=@gestao3d/core run typecheck && npm --workspace=@gestao3d/db run typecheck && npm --workspace=@gestao3d/web run typecheck"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

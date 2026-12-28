@@ -1,0 +1,10 @@
+{
+  "name": "Gestão 3D Prints",
+  "short_name": "3D Prints",
+  "description": "Calculadora de preço e gestão de impressão 3D (Creajoy Lab & Pi Lab).",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B111E",
+  "theme_color": "#00AEEF",
+  "icons": []
+}
