@@ -9,8 +9,10 @@ export default function ConfiguracoesPage() {
   const {
     canais,
     defaultParams,
+    iaConfig,
     updateCanal,
     setDefaultParams,
+    setIaConfig,
   } = useAppStore();
 
   const [salvo, setSalvo] = useState(false);
@@ -189,6 +191,66 @@ export default function ConfiguracoesPage() {
             </div>
           ))}
         </div>
+      </section>
+
+      {/* IA e Telegram */}
+      <section className="card p-4 sm:p-5 space-y-3">
+        <h2 className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>
+          Assistente (IA &amp; Telegram)
+        </h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div>
+            <label className="mb-1 block text-xs" style={{ color: "var(--text-muted)" }}>
+              Provedor de IA
+            </label>
+            <select
+              className="input-field"
+              value={iaConfig.provedor}
+              onChange={(e) =>
+                setIaConfig({
+                  provedor: e.target.value as "openai" | "google" | "anthropic",
+                })
+              }
+            >
+              <option value="openai">OpenAI</option>
+              <option value="google">Google (Gemini)</option>
+              <option value="anthropic">Anthropic (Claude)</option>
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs" style={{ color: "var(--text-muted)" }}>
+              Modelo
+            </label>
+            <input
+              className="input-field"
+              defaultValue={iaConfig.modelo}
+              onBlur={(e) => setIaConfig({ modelo: e.target.value.trim() })}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs" style={{ color: "var(--text-muted)" }}>
+              Teto mensal IA (R$)
+            </label>
+            <input
+              inputMode="decimal"
+              className="input-field tabular-nums"
+              defaultValue={(iaConfig.tetoMensalCentavos / 100)
+                .toFixed(2)
+                .replace(".", ",")}
+              onBlur={(e) =>
+                setIaConfig({
+                  tetoMensalCentavos: Math.max(
+                    0,
+                    Math.round(parseNumberBR(e.target.value) * 100),
+                  ),
+                })
+              }
+            />
+          </div>
+        </div>
+        <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+          A chave da API e o token do Telegram ficam apenas nas variáveis de ambiente do EasyPanel (nunca no código nem no GitHub).
+        </p>
       </section>
     </div>
   );

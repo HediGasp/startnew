@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   formatBRL,
   formatDuracao,
@@ -38,6 +39,7 @@ const MOTIVOS: { id: MotivoRecusa; label: string }[] = [
 ];
 
 export default function OrcamentosPage() {
+  const router = useRouter();
   const {
     orcamentos,
     canais,
@@ -45,6 +47,7 @@ export default function OrcamentosPage() {
     updateOrcamento,
     duplicateOrcamento,
     deleteOrcamento,
+    converterOrcamentoEmPedido,
   } = useAppStore();
 
   const [filtroSituacao, setFiltroSituacao] = useState<"todas" | OrcamentoSituacao>("todas");
@@ -230,6 +233,19 @@ export default function OrcamentosPage() {
                         Recusar
                       </button>
                     </>
+                  )}
+
+                  {orc.situacao === "aprovado" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        converterOrcamentoEmPedido(orc.id);
+                        router.push("/pedidos");
+                      }}
+                      className="btn-primary text-xs min-h-[36px]"
+                    >
+                      Converter em pedido
+                    </button>
                   )}
 
                   <button

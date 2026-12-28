@@ -1,26 +1,60 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Bot,
+  Box,
   Calculator,
+  ClipboardList,
   Cpu,
   FileText,
+  Kanban,
+  LayoutDashboard,
+  MoreHorizontal,
   Moon,
   Package,
+  Printer,
   Settings,
   Sun,
   Users,
+  Wallet,
 } from "lucide-react";
 import { useAppStore, type MarcaFilter } from "@/lib/store";
 
 const NAV_ITEMS = [
+  { href: "/painel", label: "Painel", icon: LayoutDashboard },
   { href: "/", label: "Calculadora", icon: Calculator },
+  { href: "/funil", label: "Funil", icon: Kanban },
   { href: "/orcamentos", label: "Orçamentos", icon: FileText },
+  { href: "/pedidos", label: "Pedidos", icon: ClipboardList },
+  { href: "/producao", label: "Produção", icon: Printer },
+  { href: "/catalogo", label: "Catálogo", icon: Box },
   { href: "/clientes", label: "Clientes", icon: Users },
   { href: "/estoque", label: "Estoque", icon: Package },
+  { href: "/financeiro", label: "Financeiro", icon: Wallet },
   { href: "/impressoras", label: "Impressoras", icon: Cpu },
+  { href: "/assistente", label: "Assistente", icon: Bot },
+  { href: "/configuracoes", label: "Config.", icon: Settings },
+] as const;
+
+const MOBILE_PRIMARY = [
+  { href: "/painel", label: "Painel", icon: LayoutDashboard },
+  { href: "/", label: "Orçar", icon: Calculator },
+  { href: "/pedidos", label: "Pedidos", icon: ClipboardList },
+  { href: "/producao", label: "Produção", icon: Printer },
+] as const;
+
+const MOBILE_MORE = [
+  { href: "/funil", label: "Funil", icon: Kanban },
+  { href: "/orcamentos", label: "Orçamentos", icon: FileText },
+  { href: "/catalogo", label: "Catálogo", icon: Box },
+  { href: "/clientes", label: "Clientes", icon: Users },
+  { href: "/estoque", label: "Estoque", icon: Package },
+  { href: "/financeiro", label: "Financeiro", icon: Wallet },
+  { href: "/impressoras", label: "Impressoras", icon: Cpu },
+  { href: "/assistente", label: "Assistente", icon: Bot },
   { href: "/configuracoes", label: "Config.", icon: Settings },
 ] as const;
 
@@ -33,6 +67,7 @@ const MARCA_OPTIONS: { id: MarcaFilter; label: string }[] = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { marcaFilter, setMarcaFilter, theme, toggleTheme } = useAppStore();
+  const [moreOpen, setMoreOpen] = useState(false);
 
   // Links públicos de orçamento (/o/[token]) não mostram menu interno
   if (pathname?.startsWith("/o/")) {
@@ -180,6 +215,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main className="flex-1">{children}</main>
       </div>
 
+      {/* Menu "Mais" no Mobile */}
+      {moreOpen && (
+        <div
+          className="fixed inset-x-0 bottom-[56px] z-30 border-t p-3 grid grid-cols-3 gap-2 lg:hidden"
+          style={{
+            backgroundColor: "var(--surface)",
+            borderColor: "var(--border)",
+          }}
+        >
+          {MOBILE_MORE.map((item) => {
+            const Icon = item.icon;
+            const active = pathname?.startsWith(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMoreOpen(false)}
+                className="flex flex-col items-center justify-center gap-1 rounded-lg border p-2.5 text-[11px] font-medium"
+                style={{
+                  borderColor: active ? "var(--primary)" : "var(--border)",
+                  backgroundColor: "var(--surface-elevated)",
+                  color: active ? "var(--primary)" : "var(--text)",
+                }}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+
       {/* Bottom Nav Mobile */}
       <nav
         className="fixed bottom-0 inset-x-0 z-30 flex items-center justify-around border-t lg:hidden"
@@ -188,7 +255,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           borderColor: "var(--border)",
         }}
       >
-        {NAV_ITEMS.map((item) => {
+        {MOBILE_PRIMARY.map((item) => {
           const Icon = item.icon;
           const active =
             item.href === "/"
@@ -198,6 +265,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               key={item.href}
               href={item.href}
+              onClick={() => setMoreOpen(false)}
               className="flex flex-col items-center justify-center gap-0.5 min-h-[56px] flex-1 text-[10px] font-medium"
               style={{
                 color: active ? "var(--primary)" : "var(--text-muted)",
@@ -208,6 +276,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setMoreOpen((v) => !v)}
+          className="flex flex-col items-center justify-center gap-0.5 min-h-[56px] flex-1 text-[10px] font-medium cursor-pointer"
+          style={{
+            color: moreOpen ? "var(--primary)" : "var(--text-muted)",
+          }}
+        >
+          <MoreHorizontal className="h-5 w-5" />
+          <span>Mais</span>
+        </button>
       </nav>
     </div>
   );

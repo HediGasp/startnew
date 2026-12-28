@@ -92,6 +92,145 @@ export interface Orcamento {
   observacoes: string;
 }
 
+export type OportunidadeEtapa =
+  | "novo"
+  | "em_conversa"
+  | "orcado"
+  | "ganho"
+  | "perdido";
+
+export interface Oportunidade {
+  id: string;
+  marcaId: MarcaId;
+  clienteNome: string;
+  titulo: string;
+  canalId: string;
+  etapa: OportunidadeEtapa;
+  valorEstimadoCentavos: number;
+  proximoRetorno: string;
+  motivoPerda?: MotivoRecusa;
+  criadoEm: string;
+}
+
+export type PedidoSituacao =
+  | "aguardando_sinal"
+  | "na_fila"
+  | "imprimindo"
+  | "acabamento"
+  | "pronto"
+  | "entregue"
+  | "cancelado";
+
+export interface Pedido {
+  id: string;
+  numero: number;
+  orcamentoId: string | null;
+  marcaId: MarcaId;
+  clienteNome: string;
+  produtoNome: string;
+  unidades: number;
+  situacao: PedidoSituacao;
+  prazo: string;
+  custoOrcadoCentavos: number;
+  totalCentavos: number;
+  sinalCentavos: number;
+  sinalPagoEm?: string;
+  saldoPagoEm?: string;
+  criadoEm: string;
+}
+
+export type ImpressaoSituacao =
+  | "planejada"
+  | "imprimindo"
+  | "concluida"
+  | "falhou";
+
+export interface Impressao {
+  id: string;
+  pedidoId: string | null;
+  impressoraId: string;
+  descricao: string;
+  situacao: ImpressaoSituacao;
+  progressoFalhaPct?: number;
+  inicioEm?: string;
+  fimEm?: string;
+  criadoEm: string;
+}
+
+export interface ProdutoCatalogo {
+  id: string;
+  marcaId: MarcaId;
+  nome: string;
+  descricao: string;
+  pesoG: number;
+  tempoMin: number;
+  precoSugeridoCentavos: number;
+  ativo: boolean;
+}
+
+export interface CategoriaFinanceira {
+  id: string;
+  nome: string;
+  tipo: "receita" | "despesa";
+}
+
+export interface Lancamento {
+  id: string;
+  tipo: "receita" | "despesa";
+  marcaId: MarcaId | null; // despesa comum pode ficar sem marca
+  categoriaId: string;
+  descricao: string;
+  valorCentavos: number;
+  competencia: string; // YYYY-MM
+  vencimento: string; // YYYY-MM-DD
+  pagoEm: string | null; // ISO ou null se pendente
+  formaPagamento: string;
+  pedidoId: string | null;
+  criadoEm: string;
+}
+
+export const DEFAULT_CATEGORIAS: CategoriaFinanceira[] = [
+  { id: "cat-vendas", nome: "Vendas", tipo: "receita" },
+  { id: "cat-filamento", nome: "Filamento", tipo: "despesa" },
+  { id: "cat-insumos", nome: "Insumos", tipo: "despesa" },
+  { id: "cat-energia", nome: "Energia", tipo: "despesa" },
+  { id: "cat-taxas", nome: "Taxas de canal", tipo: "despesa" },
+  { id: "cat-frete", nome: "Frete", tipo: "despesa" },
+  { id: "cat-manutencao", nome: "Manutenção", tipo: "despesa" },
+  { id: "cat-equipamentos", nome: "Equipamentos", tipo: "despesa" },
+  { id: "cat-das", nome: "DAS", tipo: "despesa" },
+  { id: "cat-marketing", nome: "Marketing", tipo: "despesa" },
+  { id: "cat-outros", nome: "Outros", tipo: "despesa" },
+];
+
+export interface MetaIndicador {
+  id: string;
+  indicador: "lucro_mensal" | "taxa_fechamento" | "ticket_medio" | "limite_falhas";
+  label: string;
+  valorAlvo: number; // centavos para moeda, bps para %
+  unidade: "brl" | "pct";
+}
+
+export interface IaConfig {
+  provedor: "openai" | "google" | "anthropic";
+  modelo: string;
+  tetoMensalCentavos: number;
+  gastoAtualCentavos: number;
+  telegramGrupoId: string;
+  telegramAtivo: boolean;
+}
+
+export interface IaAcaoLog {
+  id: string;
+  dataHora: string;
+  origem: "telegram" | "app";
+  comando: string;
+  resumo: string;
+  tokens: number;
+  custoCentavos: number;
+  desfeito: boolean;
+}
+
 export interface Impressora {
   id: string;
   nome: string;
@@ -119,10 +258,21 @@ interface AppState {
   rolos: Rolo[];
   insumos: Insumo[];
   orcamentos: Orcamento[];
+  oportunidades: Oportunidade[];
+  pedidos: Pedido[];
+  impressoes: Impressao[];
+  produtos: ProdutoCatalogo[];
+  categorias: CategoriaFinanceira[];
+  lancamentos: Lancamento[];
+  meiLimiteAnualCentavos: number;
+  metas: MetaIndicador[];
+  iaConfig: IaConfig;
+  iaLogs: IaAcaoLog[];
   canais: CanalPreset[];
   impressoras: Impressora[];
   defaultParams: PricingParams;
   nextOrcNumero: number;
+  nextPedidoNumero: number;
 }
 
 const STORAGE_KEY = "gestao3d:app_state:v2";
@@ -173,6 +323,45 @@ const INITIAL_STATE: AppState = {
     },
   ],
   orcamentos: [],
+  oportunidades: [],
+  pedidos: [],
+  impressoes: [],
+  produtos: [],
+  categorias: DEFAULT_CATEGORIAS,
+  lancamentos: [],
+  meiLimiteAnualCentavos: 8100000, // R$ 81.000,00 (editável — conferir com o contador)
+  metas: [
+    {
+      id: "meta-lucro",
+      indicador: "lucro_mensal",
+      label: "Lucro líquido do mês",
+      valorAlvo: 0,
+      unidade: "brl",
+    },
+    {
+      id: "meta-fechamento",
+      indicador: "taxa_fechamento",
+      label: "Taxa de fechamento",
+      valorAlvo: 0,
+      unidade: "pct",
+    },
+    {
+      id: "meta-falhas",
+      indicador: "limite_falhas",
+      label: "Limite máximo de falhas",
+      valorAlvo: 1000, // 10%
+      unidade: "pct",
+    },
+  ],
+  iaConfig: {
+    provedor: "openai",
+    modelo: "gpt-4o-mini",
+    tetoMensalCentavos: 3000, // R$ 30,00/mês
+    gastoAtualCentavos: 0,
+    telegramGrupoId: "",
+    telegramAtivo: false,
+  },
+  iaLogs: [],
   canais: DEFAULT_CANAIS,
   impressoras: [
     {
@@ -190,6 +379,7 @@ const INITIAL_STATE: AppState = {
   ],
   defaultParams: DEFAULT_PRICING_PARAMS,
   nextOrcNumero: 1001,
+  nextPedidoNumero: 2001,
 };
 
 interface AppStoreContextValue extends AppState {
@@ -222,6 +412,39 @@ interface AppStoreContextValue extends AppState {
   updateOrcamento: (id: string, patch: Partial<Orcamento>) => void;
   duplicateOrcamento: (id: string) => Orcamento | null;
   deleteOrcamento: (id: string) => void;
+  converterOrcamentoEmPedido: (orcamentoId: string) => Pedido | null;
+
+  // Funil (oportunidades)
+  addOportunidade: (o: Omit<Oportunidade, "id" | "criadoEm">) => Oportunidade;
+  updateOportunidade: (id: string, patch: Partial<Oportunidade>) => void;
+  deleteOportunidade: (id: string) => void;
+
+  // Pedidos
+  addPedido: (p: Omit<Pedido, "id" | "numero" | "criadoEm">) => Pedido;
+  updatePedido: (id: string, patch: Partial<Pedido>) => void;
+  deletePedido: (id: string) => void;
+
+  // Produção (impressões)
+  addImpressao: (imp: Omit<Impressao, "id" | "criadoEm">) => Impressao;
+  updateImpressao: (id: string, patch: Partial<Impressao>) => void;
+  deleteImpressao: (id: string) => void;
+
+  // Catálogo
+  addProduto: (p: Omit<ProdutoCatalogo, "id">) => ProdutoCatalogo;
+  updateProduto: (id: string, patch: Partial<ProdutoCatalogo>) => void;
+  deleteProduto: (id: string) => void;
+
+  // Financeiro & MEI
+  addLancamento: (l: Omit<Lancamento, "id" | "criadoEm">) => Lancamento;
+  updateLancamento: (id: string, patch: Partial<Lancamento>) => void;
+  deleteLancamento: (id: string) => void;
+  setMeiLimiteAnualCentavos: (valor: number) => void;
+
+  // Metas & Assistente (Fases 5 e 6)
+  updateMeta: (id: string, valorAlvo: number) => void;
+  setIaConfig: (patch: Partial<IaConfig>) => void;
+  addIaLog: (log: Omit<IaAcaoLog, "id" | "dataHora" | "desfeito">) => void;
+  toggleDesfazerIaLog: (id: string) => void;
 
   // Impressoras
   addImpressora: (imp: Omit<Impressora, "id">) => Impressora;
@@ -504,6 +727,253 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const converterOrcamentoEmPedido = useCallback((orcamentoId: string) => {
+    let criado: Pedido | null = null;
+    setState((prev) => {
+      const orc = prev.orcamentos.find((o) => o.id === orcamentoId);
+      if (!orc) return prev;
+      criado = {
+        id: uid("ped"),
+        numero: prev.nextPedidoNumero,
+        orcamentoId: orc.id,
+        marcaId: orc.marcaId,
+        clienteNome: orc.clienteNome || "Cliente",
+        produtoNome: orc.produtoNome,
+        unidades: orc.unidades,
+        situacao: "aguardando_sinal",
+        prazo: new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10),
+        custoOrcadoCentavos: orc.custoCentavos,
+        totalCentavos: orc.precoCentavos,
+        sinalCentavos: Math.round(orc.precoCentavos / 2),
+        criadoEm: new Date().toISOString(),
+      };
+      return {
+        ...prev,
+        nextPedidoNumero: prev.nextPedidoNumero + 1,
+        pedidos: [criado, ...prev.pedidos],
+        orcamentos: prev.orcamentos.map((o) =>
+          o.id === orc.id ? { ...o, situacao: "aprovado" } : o,
+        ),
+      };
+    });
+    return criado;
+  }, []);
+
+  const addOportunidade = useCallback(
+    (o: Omit<Oportunidade, "id" | "criadoEm">) => {
+      const nova: Oportunidade = {
+        ...o,
+        id: uid("op"),
+        criadoEm: new Date().toISOString(),
+      };
+      setState((prev) => ({
+        ...prev,
+        oportunidades: [nova, ...prev.oportunidades],
+      }));
+      return nova;
+    },
+    [],
+  );
+
+  const updateOportunidade = useCallback(
+    (id: string, patch: Partial<Oportunidade>) => {
+      setState((prev) => ({
+        ...prev,
+        oportunidades: prev.oportunidades.map((o) =>
+          o.id === id ? { ...o, ...patch } : o,
+        ),
+      }));
+    },
+    [],
+  );
+
+  const deleteOportunidade = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      oportunidades: prev.oportunidades.filter((o) => o.id !== id),
+    }));
+  }, []);
+
+  const addPedido = useCallback(
+    (p: Omit<Pedido, "id" | "numero" | "criadoEm">) => {
+      let criado!: Pedido;
+      setState((prev) => {
+        criado = {
+          ...p,
+          id: uid("ped"),
+          numero: prev.nextPedidoNumero,
+          criadoEm: new Date().toISOString(),
+        };
+        return {
+          ...prev,
+          nextPedidoNumero: prev.nextPedidoNumero + 1,
+          pedidos: [criado, ...prev.pedidos],
+        };
+      });
+      return criado;
+    },
+    [],
+  );
+
+  const updatePedido = useCallback((id: string, patch: Partial<Pedido>) => {
+    setState((prev) => ({
+      ...prev,
+      pedidos: prev.pedidos.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+    }));
+  }, []);
+
+  const deletePedido = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      pedidos: prev.pedidos.filter((p) => p.id !== id),
+    }));
+  }, []);
+
+  const addImpressao = useCallback(
+    (imp: Omit<Impressao, "id" | "criadoEm">) => {
+      const nova: Impressao = {
+        ...imp,
+        id: uid("job"),
+        criadoEm: new Date().toISOString(),
+      };
+      setState((prev) => ({
+        ...prev,
+        impressoes: [nova, ...prev.impressoes],
+      }));
+      return nova;
+    },
+    [],
+  );
+
+  const updateImpressao = useCallback(
+    (id: string, patch: Partial<Impressao>) => {
+      setState((prev) => ({
+        ...prev,
+        impressoes: prev.impressoes.map((j) =>
+          j.id === id ? { ...j, ...patch } : j,
+        ),
+      }));
+    },
+    [],
+  );
+
+  const deleteImpressao = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      impressoes: prev.impressoes.filter((j) => j.id !== id),
+    }));
+  }, []);
+
+  const addProduto = useCallback((p: Omit<ProdutoCatalogo, "id">) => {
+    const novo: ProdutoCatalogo = { ...p, id: uid("prod") };
+    setState((prev) => ({ ...prev, produtos: [novo, ...prev.produtos] }));
+    return novo;
+  }, []);
+
+  const updateProduto = useCallback(
+    (id: string, patch: Partial<ProdutoCatalogo>) => {
+      setState((prev) => ({
+        ...prev,
+        produtos: prev.produtos.map((p) =>
+          p.id === id ? { ...p, ...patch } : p,
+        ),
+      }));
+    },
+    [],
+  );
+
+  const deleteProduto = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      produtos: prev.produtos.filter((p) => p.id !== id),
+    }));
+  }, []);
+
+  const addLancamento = useCallback(
+    (l: Omit<Lancamento, "id" | "criadoEm">) => {
+      const novo: Lancamento = {
+        ...l,
+        id: uid("lanc"),
+        criadoEm: new Date().toISOString(),
+      };
+      setState((prev) => ({
+        ...prev,
+        lancamentos: [novo, ...prev.lancamentos],
+      }));
+      return novo;
+    },
+    [],
+  );
+
+  const updateLancamento = useCallback(
+    (id: string, patch: Partial<Lancamento>) => {
+      setState((prev) => ({
+        ...prev,
+        lancamentos: prev.lancamentos.map((l) =>
+          l.id === id ? { ...l, ...patch } : l,
+        ),
+      }));
+    },
+    [],
+  );
+
+  const deleteLancamento = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      lancamentos: prev.lancamentos.filter((l) => l.id !== id),
+    }));
+  }, []);
+
+  const setMeiLimiteAnualCentavos = useCallback((valor: number) => {
+    setState((prev) => ({
+      ...prev,
+      meiLimiteAnualCentavos: Math.max(0, valor),
+    }));
+  }, []);
+
+  const updateMeta = useCallback((id: string, valorAlvo: number) => {
+    setState((prev) => ({
+      ...prev,
+      metas: prev.metas.map((m) =>
+        m.id === id ? { ...m, valorAlvo: Math.max(0, valorAlvo) } : m,
+      ),
+    }));
+  }, []);
+
+  const setIaConfig = useCallback((patch: Partial<IaConfig>) => {
+    setState((prev) => ({
+      ...prev,
+      iaConfig: { ...prev.iaConfig, ...patch },
+    }));
+  }, []);
+
+  const addIaLog = useCallback(
+    (log: Omit<IaAcaoLog, "id" | "dataHora" | "desfeito">) => {
+      setState((prev) => ({
+        ...prev,
+        iaLogs: [
+          {
+            ...log,
+            id: uid("ia"),
+            dataHora: new Date().toISOString(),
+            desfeito: false,
+          },
+          ...prev.iaLogs,
+        ].slice(0, 100),
+      }));
+    },
+    [],
+  );
+
+  const toggleDesfazerIaLog = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      iaLogs: prev.iaLogs.map((l) =>
+        l.id === id ? { ...l, desfeito: !l.desfeito } : l,
+      ),
+    }));
+  }, []);
+
   const addImpressora = useCallback((imp: Omit<Impressora, "id">) => {
     const nova: Impressora = { ...imp, id: uid("imp") };
     setState((prev) => ({ ...prev, impressoras: [...prev.impressoras, nova] }));
@@ -573,6 +1043,27 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         updateOrcamento,
         duplicateOrcamento,
         deleteOrcamento,
+        converterOrcamentoEmPedido,
+        addOportunidade,
+        updateOportunidade,
+        deleteOportunidade,
+        addPedido,
+        updatePedido,
+        deletePedido,
+        addImpressao,
+        updateImpressao,
+        deleteImpressao,
+        addProduto,
+        updateProduto,
+        deleteProduto,
+        addLancamento,
+        updateLancamento,
+        deleteLancamento,
+        setMeiLimiteAnualCentavos,
+        updateMeta,
+        setIaConfig,
+        addIaLog,
+        toggleDesfazerIaLog,
         addImpressora,
         updateImpressora,
         deleteImpressora,
