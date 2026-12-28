@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: { email?: string; senha?: string };
+  let body: { email?: string; senha?: string; lembrar?: boolean };
   try {
     body = await request.json();
   } catch {
@@ -27,6 +27,7 @@ export async function POST(request: Request) {
 
   const email = (body.email ?? "").trim().toLowerCase();
   const senha = body.senha ?? "";
+  const lembrar = body.lembrar !== false;
   if (!email || !senha) {
     return NextResponse.json(
       { ok: false, error: "Informe email e senha." },
@@ -49,12 +50,12 @@ export async function POST(request: Request) {
       );
     }
 
-    const token = createSessionToken(user);
+    const token = createSessionToken(user, lembrar);
     const res = NextResponse.json({
       ok: true,
       user: { id: user.id, nome: user.nome, email: user.email },
     });
-    res.cookies.set(getSessionCookieConfig(token));
+    res.cookies.set(getSessionCookieConfig(token, lembrar));
     return res;
   } catch (err) {
     console.error("[auth/login] erro:", err);

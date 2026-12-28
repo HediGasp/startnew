@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { getSql } from "@gestao3d/db";
 
 const COOKIE_NAME = "gestao3d_session";
-const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 dias
+const SHORT_TTL_SECONDS = 60 * 60 * 12; // 12 horas
+const REMEMBER_TTL_SECONDS = 60 * 60 * 24 * 90; // 90 dias
 
 function getSecret(): string {
   const s =
@@ -47,16 +48,20 @@ function sign(payloadB64: string): string {
     .digest("base64url");
 }
 
-export function createSessionToken(user: {
-  id: string;
-  email: string;
-  nome: string;
-}): string {
+export function createSessionToken(
+  user: {
+    id: string;
+    email: string;
+    nome: string;
+  },
+  remember = true,
+): string {
+  const ttl = remember ? REMEMBER_TTL_SECONDS : SHORT_TTL_SECONDS;
   const payload: SessionPayload = {
     userId: user.id,
     email: user.email,
     nome: user.nome,
-    exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
+    exp: Math.floor(Date.now() / 1000) + ttl,
   };
   const b64 = Buffer.from(JSON.stringify(payload)).toString("base64url");
   return `${b64}.${sign(b64)}`;
@@ -91,7 +96,7 @@ export async function getSessionUser(): Promise<SessionPayload | null> {
   }
 }
 
-export function getSessionCookieConfig(token: string) {
+export function getSessionCookieConfig(token: string, remember = true) {
   return {
     name: COOKIE_NAME,
     value: token,
@@ -99,7 +104,7 @@ export function getSessionCookieConfig(token: string) {
     sameSite: "lax" as const,
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: SESSION_TTL_SECONDS,
+    ...(remember ? { maxAge: REMEMBER_TTL_SECONDS } : {}),
   };
 }
 

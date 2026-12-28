@@ -82,6 +82,49 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
+  // Visitante não autenticado na Calculadora (/): mostra apenas a Calculadora + botão Entrar
+  if (pathname === "/" && !authUser) {
+    return (
+      <div className="min-h-screen flex flex-col" style={{ backgroundColor: "var(--bg)" }}>
+        <header
+          className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b px-4 py-2.5 sm:px-6 backdrop-blur-md"
+          style={{
+            backgroundColor: "color-mix(in srgb, var(--surface) 88%, transparent)",
+            borderColor: "var(--border)",
+          }}
+        >
+          <div className="flex items-center gap-2.5">
+            <div
+              className="flex h-8 w-8 items-center justify-center rounded-lg font-bold text-xs"
+              style={{ backgroundColor: "var(--primary)", color: "#0B111E" }}
+            >
+              3D
+            </div>
+            <span className="text-sm font-bold">Gestão 3D</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="btn-secondary min-h-[36px] px-2.5"
+              aria-label="Alternar tema"
+            >
+              {theme === "dark" ? (
+                <Sun className="h-4 w-4" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+            </button>
+            <Link href="/login" className="btn-primary text-xs min-h-[36px]">
+              Entrar
+            </Link>
+          </div>
+        </header>
+        <main className="flex-1">{children}</main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col lg:flex-row" style={{ backgroundColor: "var(--bg)" }}>
       {/* Sidebar Desktop */}

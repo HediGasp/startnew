@@ -8,6 +8,7 @@ export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
+  const [lembrar, setLembrar] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
 
@@ -19,7 +20,7 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, senha }),
+        body: JSON.stringify({ email, senha, lembrar }),
       });
       const json = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
@@ -81,6 +82,16 @@ export default function LoginPage() {
               onChange={(e) => setSenha(e.target.value)}
             />
           </div>
+          <label className="inline-flex items-center gap-2 text-xs cursor-pointer pt-1">
+            <input
+              type="checkbox"
+              checked={lembrar}
+              onChange={(e) => setLembrar(e.target.checked)}
+            />
+            <span style={{ color: "var(--text-muted)" }}>
+              Lembrar-me neste dispositivo (90 dias)
+            </span>
+          </label>
         </div>
 
         {erro && (
