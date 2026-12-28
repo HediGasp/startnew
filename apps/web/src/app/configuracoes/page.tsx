@@ -249,7 +249,7 @@ export default function ConfiguracoesPage() {
           </div>
         </div>
         <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-          A chave da API e o token do Telegram ficam apenas nas variáveis de ambiente do EasyPanel (nunca no código nem no GitHub).
+          As chaves de API e credenciais do Telegram podem ser cadastradas na aba <strong>Assistente</strong> (cifradas no banco) ou via variáveis de ambiente no EasyPanel.
         </p>
       </section>
     </div>

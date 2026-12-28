@@ -1,16 +1,18 @@
 import { NextResponse } from "next/server";
+import { processAssistantMessage, sendTelegramMessage } from "@/lib/assistant";
+import { getSecretValue } from "@/lib/secrets";
 
 /**
  * Webhook seguro do Telegram (PRD seção 15):
  * - Valida header `x-telegram-bot-api-secret-token`
- * - Aceita apenas o ID do grupo configurado (`TELEGRAM_GROUP_ID`)
- * - Aceita apenas os 2 IDs de usuário (`TELEGRAM_ALLOWED_USER_IDS`)
+ * - Aceita apenas o ID do grupo configurado (`TELEGRAM_GROUP_ID` ou salvo no banco)
+ * - Aceita apenas os IDs de usuário autorizados (`TELEGRAM_ALLOWED_USER_IDS` ou salvo no banco)
  *
  * Qualquer remetente fora da allowlist é ignorado com HTTP 200 (evita retries)
  * e sem disparar IA nem alterações no banco.
  */
 export async function POST(request: Request) {
-  const expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  const { value: expectedSecret } = await getSecretValue("telegram_webhook_secret");
   const receivedSecret = request.headers.get("x-telegram-bot-api-secret-token");
 
   if (!expectedSecret || receivedSecret !== expectedSecret) {
@@ -31,8 +33,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
   }
 
-  const groupId = process.env.TELEGRAM_GROUP_ID?.trim();
-  const allowedUsers = (process.env.TELEGRAM_ALLOWED_USER_IDS ?? "")
+  const [{ value: groupIdRaw }, { value: allowedUsersRaw }, { value: botToken }] =
+    await Promise.all([
+      getSecretValue("telegram_group_id"),
+      getSecretValue("telegram_allowed_user_ids"),
+      getSecretValue("telegram_bot_token"),
+    ]);
+
+  const groupId = groupIdRaw.trim();
+  const allowedUsers = allowedUsersRaw
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
@@ -51,12 +60,24 @@ export async function POST(request: Request) {
   }
 
   const text = (body.message?.text ?? "").trim();
+  if (!text) {
+    return NextResponse.json({ ok: true, ignored: true });
+  }
 
-  // Comandos fixos (/hoje, /fila, /caixa, /atrasados) serão respondidos via worker/Postgres
-  // sem chamar IA. A camada de banco será ligada quando DATABASE_URL estiver ativa na VPS.
+  const result = await processAssistantMessage({
+    text,
+    origem: "telegram",
+  });
+
+  let sent = false;
+  if (botToken && result.reply) {
+    sent = await sendTelegramMessage(botToken, chatId, result.reply);
+  }
+
   return NextResponse.json({
     ok: true,
-    received: Boolean(text),
-    mode: "queued_pending_db",
+    mode: result.mode,
+    sent,
+    tokens: result.tokens,
   });
 }
