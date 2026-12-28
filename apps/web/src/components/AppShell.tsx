@@ -66,11 +66,19 @@ const MARCA_OPTIONS: { id: MarcaFilter; label: string }[] = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { marcaFilter, setMarcaFilter, theme, toggleTheme } = useAppStore();
+  const {
+    marcaFilter,
+    setMarcaFilter,
+    theme,
+    toggleTheme,
+    authUser,
+    syncStatus,
+    logout,
+  } = useAppStore();
   const [moreOpen, setMoreOpen] = useState(false);
 
-  // Links públicos de orçamento (/o/[token]) não mostram menu interno
-  if (pathname?.startsWith("/o/")) {
+  // Links públicos de orçamento (/o/[token]) e tela de login não mostram menu interno
+  if (pathname?.startsWith("/o/") || pathname === "/login") {
     return <>{children}</>;
   }
 
@@ -141,9 +149,48 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </>
             )}
           </button>
-          <p className="text-[10px] text-center" style={{ color: "var(--text-muted)" }}>
-            Dados salvos localmente (modo dev)
-          </p>
+          {authUser ? (
+            <div className="space-y-1.5 text-center">
+              <p className="text-[11px] font-semibold truncate">
+                {authUser.nome}
+              </p>
+              <p
+                className="text-[10px]"
+                style={{
+                  color:
+                    syncStatus === "synced"
+                      ? "var(--success)"
+                      : syncStatus === "error"
+                        ? "var(--error)"
+                        : "var(--text-muted)",
+                }}
+              >
+                {syncStatus === "synced"
+                  ? "● Sincronizado na nuvem"
+                  : syncStatus === "syncing"
+                    ? "● Sincronizando..."
+                    : syncStatus === "error"
+                      ? "● Erro ao sincronizar"
+                      : "● Modo local"}
+              </p>
+              <button
+                type="button"
+                onClick={() => logout()}
+                className="text-[10px] underline cursor-pointer"
+                style={{ color: "var(--text-muted)" }}
+              >
+                Sair
+              </button>
+            </div>
+          ) : (
+            <Link
+              href="/login"
+              className="block text-[10px] text-center underline-offset-4 hover:underline"
+              style={{ color: "var(--text-muted)" }}
+            >
+              Modo local · Entrar para sincronizar
+            </Link>
+          )}
         </div>
       </aside>
 

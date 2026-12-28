@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@gestao3d/core": "*",
+    "@gestao3d/db": "*",
     "lucide-react": "^0.475.0",
     "next": "^15.2.0",
     "react": "^19.0.0",

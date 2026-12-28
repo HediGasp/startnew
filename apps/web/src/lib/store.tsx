@@ -382,8 +382,19 @@ const INITIAL_STATE: AppState = {
   nextPedidoNumero: 2001,
 };
 
+export interface AuthUser {
+  id: string;
+  nome: string;
+  email: string;
+}
+
+export type SyncStatus = "local" | "syncing" | "synced" | "error";
+
 interface AppStoreContextValue extends AppState {
   hydrated: boolean;
+  authUser: AuthUser | null;
+  syncStatus: SyncStatus;
+  logout: () => Promise<void>;
   marcaFilter: MarcaFilter;
   setMarcaFilter: (m: MarcaFilter) => void;
   theme: "dark" | "light";
@@ -462,6 +473,9 @@ const AppStoreContext = createContext<AppStoreContextValue | null>(null);
 export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AppState>(INITIAL_STATE);
   const [hydrated, setHydrated] = useState(false);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("local");
+  const [remoteLoaded, setRemoteLoaded] = useState(false);
   const [marcaFilter, setMarcaFilter] = useState<MarcaFilter>("todas");
   const [theme, setTheme] = useState<"dark" | "light">("dark");
 
@@ -556,6 +570,87 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       // ignora
     }
   }, [state, hydrated]);
+
+  // Verifica sessão no servidor e carrega estado compartilhado do PostgreSQL
+  useEffect(() => {
+    if (!hydrated) return;
+    let cancelled = false;
+
+    async function checkAndPull() {
+      try {
+        const meRes = await fetch("/api/auth/me", { cache: "no-store" });
+        if (!meRes.ok) {
+          if (!cancelled) {
+            setAuthUser(null);
+            setSyncStatus("local");
+          }
+          return;
+        }
+        const meJson = (await meRes.json()) as { user?: AuthUser };
+        if (!meJson.user || cancelled) return;
+        setAuthUser(meJson.user);
+        setSyncStatus("syncing");
+
+        const stRes = await fetch("/api/state", { cache: "no-store" });
+        if (stRes.ok) {
+          const stJson = (await stRes.json()) as {
+            data?: Partial<AppState> | null;
+          };
+          if (!cancelled && stJson.data) {
+            setState((prev) => ({
+              ...prev,
+              ...stJson.data,
+              defaultParams: {
+                ...DEFAULT_PRICING_PARAMS,
+                ...(stJson.data?.defaultParams ?? {}),
+              },
+            }));
+          }
+        }
+        if (!cancelled) {
+          setRemoteLoaded(true);
+          setSyncStatus("synced");
+        }
+      } catch {
+        if (!cancelled) setSyncStatus("local");
+      }
+    }
+
+    checkAndPull();
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated]);
+
+  // Envia alterações para o PostgreSQL (debounce 600ms) quando autenticado
+  useEffect(() => {
+    if (!hydrated || !authUser || !remoteLoaded) return;
+    const timer = setTimeout(async () => {
+      try {
+        setSyncStatus("syncing");
+        const res = await fetch("/api/state", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ data: state }),
+        });
+        setSyncStatus(res.ok ? "synced" : "error");
+      } catch {
+        setSyncStatus("error");
+      }
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [state, hydrated, authUser, remoteLoaded]);
+
+  const logout = useCallback(async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // ignora
+    }
+    setAuthUser(null);
+    setRemoteLoaded(false);
+    setSyncStatus("local");
+  }, []);
 
   const toggleTheme = useCallback(() => {
     setTheme((t) => (t === "dark" ? "light" : "dark"));
@@ -1025,6 +1120,9 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       value={{
         ...state,
         hydrated,
+        authUser,
+        syncStatus,
+        logout,
         marcaFilter,
         setMarcaFilter,
         theme,
